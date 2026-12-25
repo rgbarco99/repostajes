@@ -20,7 +20,7 @@ import AppIcon from './AppIcon.vue'
 import StationList from './StationList.vue'
 import { formatDay } from '../domain/format'
 import { formatDistance, MADRID, plainText, searchStations, splitStation, type Point } from '../domain/stations'
-import { reducedMotion } from '../motion/spring'
+import { loop, reducedMotion, Spring, springs } from '../motion/spring'
 import { aStations, bLocating, bLocationDenied, loadStations, locate, locateIfAllowed, oHere, sStationsDate, sStationsState } from '../lib/stations'
 
 const oProps = defineProps<{ used: string[]; photoPlace: Point | null; hint: string }>()
@@ -111,8 +111,18 @@ const openList = async (): Promise<void> => {
   // The whole list in sight, not half of it under the save button
   const oScroller = oRoot.value?.closest('.sheet-content')
   if (!oScroller) return
-  const fAbove = (oRoot.value as HTMLElement).getBoundingClientRect().top - oScroller.getBoundingClientRect().top
-  oScroller.scrollBy({ top: fAbove - 4, behavior: reducedMotion() ? 'instant' : 'smooth' })
+  const fFrom = oScroller.scrollTop
+  const fAbove = (oRoot.value as HTMLElement).getBoundingClientRect().top - oScroller.getBoundingClientRect().top - 4
+  if (reducedMotion()) return void (oScroller.scrollTop = fFrom + fAbove)
+  // By hand: the smooth scroll of the browser stops as soon as something is typed
+  const oSpring = new Spring(0, springs.sheet)
+  oSpring.target = 1
+  loop((fSeconds) => {
+    oSpring.step(fSeconds)
+    const bDone = oSpring.isSettled(0.002)
+    oScroller.scrollTop = fFrom + fAbove * (bDone ? 1 : oSpring.value)
+    return !bDone && bOpen.value
+  })
 }
 const closeList = (): void => {
   bOpen.value = false
