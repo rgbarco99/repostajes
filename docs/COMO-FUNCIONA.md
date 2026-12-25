@@ -18,7 +18,8 @@ store.ts (base + cola = lo que se ve) → pantallas
   recuperación (PBKDF2-SHA256, 600 000 iteraciones). Cambiar la contraseña solo vuelve a envolver la clave.
 - **Recordar en este dispositivo** guarda la clave como `CryptoKey` no extraíble: el navegador puede usarla, pero ningún
   script puede leerla. La contraseña no se guarda en ningún sitio.
-- **CSP**: la página solo puede hablar con su propio origen y con `api.github.com`.
+- **CSP**: la página solo puede hablar con su propio origen, con GitHub (`api.github.com` y la copia pública de precios) y con el
+  servicio de precios del Ministerio.
 - Los mensajes de los commits no llevan importes ni lugares.
 
 **Dos dispositivos a la vez.** Cada escritura lleva el `sha` de la versión sobre la que se hizo, como un ETag en OData. Si
@@ -53,6 +54,16 @@ guarda el nombre elegido, cifrado con lo demás. La gasolinera se rellena sola c
 
 Se acepta la más cercana a menos de 250 m. Lo escrito a mano nunca se pisa. Al buscar, el orden es por distancia a la foto, al móvil
 o, si no se sabe nada, al centro de Madrid.
+
+## Baratas
+
+- **De dónde salen los precios**: del servicio del Ministerio (por provincia y carburante), de la copia de la rama `precios` o de lo último
+  guardado en el dispositivo; gana el más reciente. El Ministerio ve la IP y la provincia que se pide, no la ubicación.
+- **Ahorro**: `precio medio de la zona × litros − precio × (litros + lo que gasta la ida y la vuelta)`. La distancia es en línea recta por 1,3,
+  y el consumo, el medido en los últimos depósitos. Los litros empiezan en la mediana de los seis últimos repostajes.
+- **La línea de la gráfica** es el precio con el que, a cada distancia, se gasta lo mismo que echando al precio medio sin moverse.
+- **La que se propone** es la que más ahorra de las que están abiertas en ese momento según su horario. Los festivos no se conocen.
+- No cuenta descuentos de apps o tarjetas ni las gasolineras que solo venden a socios.
 
 ## Estadísticas
 

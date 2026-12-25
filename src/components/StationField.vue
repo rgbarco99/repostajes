@@ -13,10 +13,10 @@ export interface StationRow {
    anything can be written, the list only helps.
 
    With a mouse the list drops under the field. On a phone the field is a button that opens
-   the search on the whole screen, with the box at the top before the keyboard comes up.
-   Otherwise iOS moves the page to keep the box in sight and the first rows end up off it. */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+   the search on the whole screen. */
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import FinderDialog from './FinderDialog.vue'
 import StationList from './StationList.vue'
 import { formatDay } from '../domain/format'
 import { formatDistance, MADRID, plainText, searchStations, splitStation, type Point } from '../domain/stations'
@@ -96,7 +96,7 @@ const start = (): void => {
 const choose = (sLabel: string): void => {
   sText.value = sLabel
   oEmit('typed')
-  if (bPhone.value) return void closeSearch()
+  if (bPhone.value) return closeSearch()
   closeList()
   oInput.value?.blur()
 }
@@ -147,62 +147,15 @@ const clear = (): void => {
 
 /* --- Phone: the search on the whole screen ----------------------------------------------- */
 
-const oDialog = ref<HTMLDialogElement>()
-const oSearch = ref<HTMLInputElement>()
+const oFinder = ref<InstanceType<typeof FinderDialog>>()
 const oButton = ref<HTMLButtonElement>()
-let bLeaving = false
-
-/** The part of the screen the keyboard leaves free, wherever iOS has moved it. */
-const fitToKeyboard = (): void => {
-  const oView = window.visualViewport
-  if (!oView || !oDialog.value || oView.scale > 1.02) return
-  oDialog.value.style.setProperty('--view-top', `${oView.offsetTop}px`)
-  oDialog.value.style.setProperty('--view-height', `${oView.height}px`)
-}
-const followKeyboard = (bFollow: boolean): void => {
-  for (const sName of ['resize', 'scroll'] as const) {
-    if (bFollow) window.visualViewport?.addEventListener(sName, fitToKeyboard)
-    else window.visualViewport?.removeEventListener(sName, fitToKeyboard)
-  }
-}
-
-/** It opens from the field and goes back to it. Only the window moves: the box is in its place from the start. */
-const unfold = (bOpening: boolean): Promise<unknown> => {
-  if (reducedMotion() || !oDialog.value || !oButton.value) return Promise.resolve()
-  const oRect = oButton.value.getBoundingClientRect()
-  const sField = `inset(${oRect.top}px ${innerWidth - oRect.right}px ${Math.max(0, innerHeight - oRect.bottom)}px ${oRect.left}px round 14px)`
-  const aFrames = [{ clipPath: sField }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }]
-  return oDialog.value
-    .animate(bOpening ? aFrames : aFrames.reverse(), { duration: bOpening ? 380 : 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: bOpening ? 'none' : 'forwards' })
-    .finished.catch(() => undefined)
-}
-
-/* All in one go: iOS only brings up the keyboard inside the tap */
 const openSearch = (): void => {
-  if (oDialog.value?.open) return
   start()
-  fitToKeyboard()
-  followKeyboard(true)
-  oDialog.value!.showModal()
-  oSearch.value!.focus({ preventScroll: true })
-  void unfold(true)
+  oFinder.value?.open(oButton.value as HTMLElement)
 }
-async function closeSearch(): Promise<void> {
-  if (bLeaving || !oDialog.value?.open) return
-  bLeaving = true
-  oSearch.value?.blur()
-  await unfold(false)
-  followKeyboard(false)
-  oDialog.value?.close()
-  oDialog.value?.getAnimations().forEach((oAnimation) => oAnimation.cancel())
-  bOpen.value = false
-  bLeaving = false
-}
-/** Without this, iOS drags the whole page when the finger is not on a list that scrolls. */
-const holdPage = (oEvent: TouchEvent): void => {
-  const oList = (oEvent.target as HTMLElement).closest('.rows-list')
-  if ((!oList || oList.scrollHeight <= oList.clientHeight) && oEvent.cancelable) oEvent.preventDefault()
-}
+const closeSearch = (): void => void oFinder.value?.close()
+
+watch(sSearch, () => (iActive.value = -1))
 
 /* --- Keys --------------------------------------------------------------------------------- */
 
@@ -211,7 +164,7 @@ const onKey = (oEvent: KeyboardEvent): void => {
     // Closes the list, not the whole form
     oEvent.preventDefault()
     oEvent.stopPropagation()
-    return bPhone.value ? void closeSearch() : closeList()
+    return closeList()
   }
   if (oEvent.key === 'Enter') {
     if (!bOpen.value) return
@@ -219,7 +172,7 @@ const onKey = (oEvent: KeyboardEvent): void => {
     if (iActive.value >= 0) return choose(aRows.value[iActive.value].label)
     if (!bPhone.value) return closeList()
     if (sQuery.value && aRows.value.length <= 1) return choose(aRows.value[0]?.label ?? sQuery.value)
-    return oSearch.value?.blur() // puts the keyboard away and leaves the list
+    return oFinder.value?.hideKeyboard() // and the list stays
   }
   const iStep = { ArrowDown: 1, ArrowUp: -1 }[oEvent.key]
   if (!iStep) return
@@ -232,10 +185,7 @@ onMounted(() => {
   void loadStations()
   oPhone.addEventListener('change', onPhoneChange)
 })
-onBeforeUnmount(() => {
-  oPhone.removeEventListener('change', onPhoneChange)
-  followKeyboard(false)
-})
+onBeforeUnmount(() => oPhone.removeEventListener('change', onPhoneChange))
 </script>
 
 <template>
@@ -257,23 +207,12 @@ onBeforeUnmount(() => {
 
     <StationList v-if="bOpen && !bPhone" class="station-drop" v-bind="oListProps" @choose="choose" @locate="locate()" />
 
-    <dialog v-if="bPhone" ref="oDialog" class="finder" aria-label="Buscar gasolinera" @cancel.prevent.stop="closeSearch" @touchmove="holdPage">
-      <div class="finder-view">
-        <div class="finder-bar">
-          <div class="station-box finder-box">
-            <AppIcon name="search" :size="20" />
-            <input
-              ref="oSearch" v-model="sSearch" class="input" type="text" role="combobox" aria-label="Buscar gasolinera" aria-autocomplete="list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
-              placeholder="Marca, calle o pueblo" :aria-expanded="bOpen" :aria-controls="`${sId}-list`" :aria-activedescendant="iActive >= 0 ? `${sId}-${iActive}` : undefined"
-              @input="iActive = -1" @keydown="onKey"
-            />
-            <button v-if="sSearch" type="button" class="station-clear" aria-label="Vaciar búsqueda" @pointerdown.prevent @click="sSearch = ''"><AppIcon name="close" :size="18" /></button>
-          </div>
-          <button type="button" class="finder-cancel" @pointerdown.prevent @click="closeSearch">Cancelar</button>
-        </div>
-        <StationList v-if="bOpen" class="finder-rows" v-bind="oListProps" :free-text="sQuery" :free-first="bLoose" @choose="choose" @locate="locate()" @scrolled="oSearch?.blur()" />
-      </div>
-    </dialog>
+    <FinderDialog
+      v-if="bPhone" ref="oFinder" v-model:search="sSearch" label="Buscar gasolinera" placeholder="Marca, calle o pueblo" :list-id="`${sId}-list`" :active-id="iActive >= 0 ? `${sId}-${iActive}` : undefined"
+      @key="onKey" @closed="bOpen = false"
+    >
+      <StationList v-bind="oListProps" :free-text="sQuery" :free-first="bLoose" @choose="choose" @locate="locate()" @scrolled="oFinder?.hideKeyboard()" />
+    </FinderDialog>
   </div>
 </template>
 
@@ -290,18 +229,4 @@ onBeforeUnmount(() => {
 .station-drop { height: 378px; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; animation: unfold var(--time-soft) var(--ease-soft); }
 @keyframes unfold { from { clip-path: inset(0 0 100% 0 round 14px); } to { clip-path: inset(0 0 0 0 round 14px); } }
 
-.finder { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); overflow: clip; }
-.finder::backdrop { background: none; }
-.finder-view {
-  --rows-edge: var(--edge);
-  position: absolute; inset: var(--view-top, 0px) 0 auto; height: var(--view-height, 100%); max-width: 640px; margin-inline: auto;
-  display: flex; flex-direction: column;
-}
-.finder-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: calc(10px + env(safe-area-inset-top)) 6px 6px var(--edge); }
-.finder-box { flex: 1; }
-.finder-box .input { padding-left: 42px; }
-.finder-box > svg { position: absolute; left: 13px; top: 50%; translate: 0 -50%; color: var(--ink-soft); pointer-events: none; }
-.finder-cancel { flex: none; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--focus); }
-.finder-rows { flex: 1; }
-.finder-rows :deep(.rows-source) { padding-bottom: calc(7px + env(safe-area-inset-bottom)); }
 </style>

@@ -1,27 +1,20 @@
 """Turns the official register of petrol stations into public/estaciones.json.
 
 Source: Geoportal Gasolineras, Ministerio para la Transición Ecológica (CC BY 4.0).
-Runs every week in GitHub Actions (.github/workflows/stations.yml): the browser cannot ask
-the Ministry directly, and this way nobody learns which stations you look for.
+Runs twice a week in GitHub Actions (.github/workflows/stations.yml): the search works on
+the device, and this way nobody learns which stations you look for.
 
     pip install xlrd
     python3 scripts/update_stations.py [local-copy.xls | local-copy.json]
 """
 import json
 import re
-import subprocess
 import sys
-import time
-import unicodedata
 from datetime import date
 from pathlib import Path
 
-import xlrd
+from register import download, number, plain, read_register
 
-# The same register in two official places. Depending on the machine and the day they answer 503
-SPREADSHEET_URL = 'https://geoportalgasolineras.es/geoportal/resources/files/preciosEESS_es.xls'
-SERVICE_URL = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/'
-ROUNDS, SECONDS_BETWEEN_ROUNDS = 4, 90
 TARGET = Path('public/estaciones.json')
 FEWEST_EXPECTED = 9000  # there are about 12 000: far fewer means a broken file
 
@@ -64,10 +57,6 @@ def tidy_address(sText):
     return sClean.strip(' ,')
 
 
-def plain(sText):
-    return unicodedata.normalize('NFD', sText).encode('ascii', 'ignore').decode().lower()
-
-
 def place_name(sText):
     """'Palmas (Las)' and 'Coruña, A' back in their natural order."""
     oMatch = re.fullmatch(r"(.+?)(?: \((.{1,4})\)|, (.{1,4}))", str(sText).strip())
@@ -77,52 +66,20 @@ def place_name(sText):
     return pretty(sText)
 
 
-# --- Reading -------------------------------------------------------------------------------
-
-def download():
-    for iRound in range(ROUNDS):
-        if iRound:
-            time.sleep(SECONDS_BETWEEN_ROUNDS)
-        for sUrl, sPath in ((SPREADSHEET_URL, '/tmp/estaciones.xls'), (SERVICE_URL, '/tmp/estaciones.json')):
-            oResult = subprocess.run(['curl', '-sSf', '--compressed', '--max-time', '90', '-H', 'Accept: application/json, */*', '-o', sPath, sUrl], capture_output=True, text=True)
-            if oResult.returncode == 0:
-                return sPath
-            print(f'Round {iRound + 1}: {oResult.stderr.strip()} {sUrl}', flush=True)
-    # Not an error worth an e-mail: the app works with the list it has, and shows its date
-    print('::warning::The register did not answer. The previous list stays until the next run')
-    sys.exit(0)
-
-
-def read_register(sPath):
-    if sPath.endswith('.json'):
-        aList = json.loads(Path(sPath).read_text('utf-8-sig'))['ListaEESSPrecio']
-        return [{**oItem, 'Longitud': oItem['Longitud (WGS84)'], 'Tipo venta': oItem['Tipo Venta']} for oItem in aList]
-    oSheet = xlrd.open_workbook(sPath).sheet_by_index(0)
-    aRows = [oSheet.row_values(iRow) for iRow in range(oSheet.nrows)]
-    iHeader = next(iRow for iRow, aRow in enumerate(aRows) if 'Provincia' in aRow and 'Dirección' in aRow)
-    aNames = [str(vName).strip() for vName in aRows[iHeader]]
-    return [dict(zip(aNames, aRow)) for aRow in aRows[iHeader + 1:] if str(aRow[0]).strip()]
-
-
-def number(vValue):
-    try:
-        return float(str(vValue).replace(',', '.'))
-    except ValueError:
-        return None
-
+# --- Packing -------------------------------------------------------------------------------
 
 def compact(aRegister):
     mBrands, mTowns, oStations = {}, {}, set()
     for oItem in aRegister:
-        fLatitude, fLongitude = number(oItem['Latitud']), number(oItem['Longitud'])
-        if not fLatitude or fLongitude is None or str(oItem.get('Tipo venta', '')).strip() == 'R':  # R: only for members of a cooperative
+        fLatitude, fLongitude = number(oItem['Latitud']), number(oItem['Longitud (WGS84)'])
+        if not fLatitude or fLongitude is None or str(oItem.get('Tipo Venta', '')).strip() == 'R':  # R: only for members of a cooperative
             continue
         sProvince = place_name(oItem['Provincia'])
         sTown = place_name(oItem['Localidad'] or oItem['Municipio'])
         if plain(sTown) == plain(sProvince):
             sTown = sProvince  # 'Cordoba, Córdoba'
         oStations.add((
-            sProvince, sTown, tidy_address(oItem['Dirección']), pretty(oItem['Rótulo']) or 'Sin rótulo', str(oItem['Código postal'] if 'Código postal' in oItem else oItem['C.P.']).strip(),
+            sProvince, sTown, tidy_address(oItem['Dirección']), pretty(oItem['Rótulo']) or 'Sin rótulo', str(oItem['C.P.']).strip(),
             round(fLatitude * 1e5), round(fLongitude * 1e5),
         ))
     aStations = []
@@ -140,7 +97,7 @@ def compact(aRegister):
 
 if __name__ == '__main__':
     sPath = sys.argv[1] if len(sys.argv) > 1 else download()
-    aRegister = read_register(sPath)
+    aRegister, _ = read_register(sPath)
     aBrands, aTowns, aStations = compact(aRegister)
     if len(aStations) < FEWEST_EXPECTED:
         sys.exit(f'Only {len(aStations)} stations: the previous list stays')

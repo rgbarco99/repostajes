@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import AppIcon from './components/AppIcon.vue'
+import CheapPanel from './components/CheapPanel.vue'
 import MorphSheet from './components/MorphSheet.vue'
 import RefuelForm from './components/RefuelForm.vue'
 import RefuelTable from './components/RefuelTable.vue'
@@ -22,8 +23,12 @@ const { sState } = session
 const { aRefuels, oSettings, bReady, sStatus, sError, iPending } = store
 const { needRefresh: bNewVersion, updateServiceWorker: updateApp } = useRegisterSW()
 
-const sView = ref<'log' | 'stats'>('log')
-const aViews: { value: 'log' | 'stats'; label: string }[] = [{ value: 'log', label: 'Registro' }, { value: 'stats', label: 'Estadísticas' }]
+type View = 'log' | 'stats' | 'cheap'
+const sView = ref<View>('log')
+const aViews: { value: View; label: string }[] = [{ value: 'log', label: 'Registro' }, { value: 'stats', label: 'Estadísticas' }, { value: 'cheap', label: 'Baratas' }]
+const sMotion = ref<'ahead' | 'back'>('ahead') // the views are side by side, in the order of the tabs
+const placeOf = (sWhich: View): number => aViews.findIndex((oView) => oView.value === sWhich)
+watch(sView, (sNew, sOld) => (sMotion.value = placeOf(sNew) > placeOf(sOld) ? 'ahead' : 'back'), { flush: 'sync' })
 const sToday = toDayString(new Date())
 const oTank = computed(() => estimateTank(aRefuels.value, oSettings.value, sToday))
 const oLast = computed(() => chronological(aRefuels.value).at(-1) ?? null)
@@ -35,6 +40,7 @@ const oRefuelSheet = ref<InstanceType<typeof MorphSheet>>()
 const oSettingsSheet = ref<InstanceType<typeof MorphSheet>>()
 const oAddButton = ref<HTMLButtonElement>()
 const oEditing = ref<Refuel | null>(null)
+const sNewStation = ref('') // chosen in Baratas
 
 /* --- Session --------------------------------------------------------------------------- */
 
@@ -75,7 +81,13 @@ const notify = (sText: string, oAction?: { label: string; run: () => void }): vo
 
 const openNew = (): void => {
   oEditing.value = null
+  sNewStation.value = ''
   if (oAddButton.value) void oRefuelSheet.value?.open(oAddButton.value)
+}
+const openNewAt = (sStation: string, oFrom: HTMLElement): void => {
+  oEditing.value = null
+  sNewStation.value = sStation
+  void oRefuelSheet.value?.open(oFrom)
 }
 const openRefuel = (oRefuel: Refuel, oRow: HTMLElement): void => {
   oEditing.value = oRefuel
@@ -123,8 +135,9 @@ const remove = async (sId: string): Promise<void> => {
         <SegmentedControl v-model="sView" class="bar-views" :options="aViews" label="Vista" />
         <button ref="oAddButton" type="button" class="add" @click="openNew"><AppIcon name="plus" />Añadir repostaje</button>
       </div>
-      <Transition :name="sView === 'stats' ? 'ahead' : 'back'" mode="out-in">
+      <Transition :name="sMotion" mode="out-in">
         <div v-if="!bReady" key="wait" class="empty"><p class="hint">{{ sStatus === 'error' ? sError : sStatus === 'offline' ? 'Sin conexión, y en este dispositivo aún no hay copia de tus datos.' : 'Abriendo tus datos…' }}</p></div>
+        <CheapPanel v-else-if="sView === 'cheap'" key="cheap" :refuels="aRefuels" :settings="oSettings" @refuel="openNewAt" />
         <div v-else-if="!aRefuels.length" key="empty" class="empty">
           <p class="wide">Aún no hay repostajes</p>
           <p class="hint">Añade el primero con una foto del surtidor, o trae tu histórico desde Ajustes, en Importar.</p>
@@ -135,7 +148,7 @@ const remove = async (sId: string): Promise<void> => {
     </main>
 
     <MorphSheet ref="oRefuelSheet" :title="oEditing ? `Repostaje del ${formatDay(oEditing.date)}` : 'Nuevo repostaje'" :cover-label="oEditing ? undefined : 'Añadir repostaje'">
-      <RefuelForm :refuel="oEditing" :refuels="aRefuels" @save="save" @remove="remove" />
+      <RefuelForm :refuel="oEditing" :station="sNewStation" :refuels="aRefuels" @save="save" @remove="remove" />
     </MorphSheet>
     <MorphSheet ref="oSettingsSheet" title="Ajustes">
       <SettingsForm @done="oSettingsSheet?.close()" @notify="notify" />
@@ -185,7 +198,7 @@ const remove = async (sId: string): Promise<void> => {
   .top { top: 20px; right: 20px; }
   .content { padding: 24px 32px 48px; max-width: 1040px; }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 5; margin: -24px -32px 6px; padding: 24px 32px 14px; background: linear-gradient(var(--ground) 82%, transparent); }
-  .bar-views { width: 300px; }
+  .bar-views { width: 400px; }
   .add { position: static; translate: none; height: 52px; border-radius: 15px; box-shadow: none; padding: 0 22px 0 16px; }
   .notices { bottom: 28px; }
 }

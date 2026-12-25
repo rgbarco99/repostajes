@@ -21,7 +21,7 @@ const aPumpFields: { name: PumpField; label: string; unit: string; decimals: num
   { name: 'price', label: 'Precio', unit: '€/L', decimals: 3 },
 ]
 
-const oProps = defineProps<{ refuel: Refuel | null; refuels: Refuel[] }>()
+const oProps = defineProps<{ refuel: Refuel | null; refuels: Refuel[]; station?: string }>()
 const oEmit = defineEmits<{ save: [oRefuel: Refuel]; remove: [sId: string] }>()
 
 const sToday = toDayString(new Date())
@@ -34,7 +34,7 @@ const oForm = reactive({
   price: show(oInitial?.price, 3),
   odometer: show(oInitial?.odometer, 0),
   date: oInitial?.date ?? sToday,
-  station: oInitial?.station ?? '',
+  station: oInitial?.station ?? oProps.station ?? '',
   full: oInitial?.full ?? true,
   tripConsumption: show(oInitial?.tripConsumption, 1),
   notes: oInitial?.notes ?? '',
@@ -114,7 +114,7 @@ const aStations = computed(() => [...new Set([...aOthers.value].reverse().map((o
 
 const oPhotoPlace = ref<Point | null>(null)
 const sStationHint = ref('')
-const bStationByHand = ref(!!oInitial?.station)
+const bStationByHand = ref(!!oForm.station)
 let sPhotoBrand: string | null = null
 
 const onStationTyped = (): void => {

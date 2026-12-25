@@ -1,7 +1,7 @@
 # Repostajes
 
-Registro de repostajes, consumo y gasto del coche. Web estática en GitHub Pages, sin backend y sin
-servicios de terceros: los datos viven cifrados en un repositorio privado y las fotos se leen en el propio móvil.
+Registro de repostajes, consumo y gasto del coche, y buscador de las gasolineras que más compensan. Web estática en
+GitHub Pages, sin backend: los datos viven cifrados en un repositorio privado y las fotos se leen en el propio móvil.
 
 - App: https://rgbarco99.github.io/repostajes/
 - Con datos de ejemplo: https://rgbarco99.github.io/repostajes/?demo
@@ -49,10 +49,17 @@ public/ocr/     modelos ONNX (el runtime se genera al compilar)
 publica la app si ha cambiado. Se puede lanzar a mano en *Actions → Stations → Run workflow*. Los servidores del Ministerio no
 siempre contestan a GitHub; si no lo hacen, se queda la lista anterior. Su fecha se ve al pie del buscador.
 
+## Precios
+
+La pestaña *Baratas* pide los precios de la provincia al Ministerio desde el propio dispositivo, solo al abrirla y como mucho cada
+25 minutos. Por si no responde o no deja leerlos desde una web, la acción *Prices* los copia seis veces al día a la rama
+[`precios`](https://github.com/rgbarco99/repostajes/tree/precios), que siempre tiene un solo commit. La app enseña los más recientes de
+los dos y su fecha.
+
 ## Licencias de terceros
 
-Las gasolineras son datos del [Geoportal Gasolineras](https://geoportalgasolineras.es/) del Ministerio para la Transición Ecológica
-y el Reto Demográfico (CC BY 4.0), con nombres y direcciones abreviados.
+Las gasolineras y sus precios son datos del [Geoportal Gasolineras](https://geoportalgasolineras.es/) del Ministerio para la Transición Ecológica
+y el Reto Demográfico (CC BY 4.0), con nombres y direcciones abreviados. Los precios no se modifican.
 
 Los modelos `detector.onnx` y `printed.onnx` son PP-OCRv4 de [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
 (Apache 2.0), reducidos: pesos en 16 bits y solo caracteres latinos. `segments.onnx` está entrenado para esta app con

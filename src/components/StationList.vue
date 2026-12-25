@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/* The rows of the station search, the same under the field of a computer and on the whole
-   screen of a phone. */
+/* The rows of a search, the same under the field of a computer and on the whole screen of a
+   phone. For petrol stations and for towns. */
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { StationRow } from './StationField.vue'
 
-const oProps = defineProps<{ id: string; rows: StationRow[]; active: number; caption: string; source: string; canLocate: boolean; locating: boolean; freeText?: string; freeFirst?: boolean }>()
+const oProps = defineProps<{ name?: string; id: string; rows: StationRow[]; active: number; caption: string; source: string; canLocate: boolean; locating: boolean; freeText?: string; freeFirst?: boolean }>()
 const oEmit = defineEmits<{ choose: [sLabel: string]; locate: []; scrolled: [] }>()
 
 const oListComponent = ref<{ $el: HTMLElement }>()
@@ -25,19 +25,19 @@ const onScroll = (): void => {
       <span class="hint" role="status">{{ caption }}</span>
       <button v-if="canLocate" type="button" @pointerdown.prevent @click="oEmit('locate')"><AppIcon name="pin" :size="18" />{{ locating ? 'Buscándote…' : 'Cerca de mí' }}</button>
     </div>
-    <TransitionGroup :id="`${id}-list`" ref="oListComponent" tag="ul" name="glide" role="listbox" aria-label="Gasolineras" class="rows-list" @scroll.passive="onScroll">
+    <TransitionGroup :id="`${id}-list`" ref="oListComponent" tag="ul" name="glide" role="listbox" :aria-label="name ?? 'Gasolineras'" class="rows-list" @scroll.passive="onScroll">
       <li
         v-for="(oRow, iIndex) in rows" :id="`${id}-${iIndex}`" :key="oRow.label" role="option" :aria-selected="iIndex === active"
         @pointerdown.prevent @click="oEmit('choose', oRow.label)"
       >
         <b>{{ oRow.brand }}<small v-if="oRow.used"> ya has ido</small></b><span class="rows-distance">{{ oRow.distance }}</span>
-        <span class="rows-place">{{ oRow.place }}</span>
+        <span v-if="oRow.place" class="rows-place">{{ oRow.place }}</span>
       </li>
       <li v-if="freeText" key="free-text" class="rows-free" :class="{ 'is-first': freeFirst }" role="option" :aria-selected="false" @pointerdown.prevent @click="oEmit('choose', freeText)">
         <b>Usar “{{ freeText }}”</b><span class="rows-place">Tal como lo has escrito</span>
       </li>
     </TransitionGroup>
-    <p class="rows-source">{{ source }}</p>
+    <p v-if="source" class="rows-source">{{ source }}</p>
   </div>
 </template>
 

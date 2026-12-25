@@ -40,7 +40,7 @@ const onKey = (oEvent: KeyboardEvent): void => {
 <style scoped>
 .segments { position: relative; border-radius: 15px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .segments-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.segments-row > * { display: grid; place-items: center; min-height: 48px; padding: 0 16px; font-weight: 600; white-space: nowrap; border-radius: 15px; }
+.segments-row > * { display: grid; place-items: center; min-height: 48px; padding: 0 8px; font-weight: 600; white-space: nowrap; border-radius: 15px; }
 .segments-row--on { position: absolute; inset: 0; background: var(--field); color: var(--field-ink); pointer-events: none; transition: clip-path var(--time-snappy) var(--ease-snappy); }
-.segments--small .segments-row > * { min-height: 42px; padding: 0 12px; font-size: 0.9375rem; }
+.segments--small .segments-row > * { min-height: 42px; padding: 0 8px; font-size: 0.9375rem; }
 </style>

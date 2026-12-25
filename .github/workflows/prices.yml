@@ -1,0 +1,38 @@
+# Copies the prices of the day to the branch 'precios', for when the Ministry does not answer
+# the app. The branch is written anew each time: one commit, no history that grows.
+name: Prices
+
+on:
+  schedule:
+    - cron: '41 4,8,11,14,17,20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/update_prices.py, scripts/register.py, .github/workflows/prices.yml]
+
+permissions:
+  contents: write
+
+concurrency: prices
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install --break-system-packages xlrd==2.0.1
+      - run: python3 scripts/update_prices.py /tmp/precios
+      - name: Publish
+        run: |
+          if [ ! -d /tmp/precios ]; then exit 0; fi
+          cp .github/precios-readme.md /tmp/precios/README.md
+          cd /tmp/precios
+          git init -q -b precios
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -q -m "Precios del $(TZ=Europe/Madrid date '+%d/%m/%Y a las %H:%M')"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" precios
+        env:
+          GH_TOKEN: ${{ github.token }}

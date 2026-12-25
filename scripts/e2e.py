@@ -33,6 +33,12 @@ HISTORY = {
 }
 
 
+def prices(sNear, sMiddle, sFar, sDate=TODAY.strftime('%d/%m/%Y 09:30:00')):
+    """Answer of the price service, with three stations north of the centre of Madrid."""
+    row = lambda sName, sPrice, sLatitude: {'Rótulo': sName, 'Dirección': 'CALLE DE LA PRUEBA, 1', 'Municipio': 'Madrid', 'Horario': 'L-D: 24H', 'Tipo Venta': 'P', 'Latitud': sLatitude, 'Longitud (WGS84)': '-3,703800', 'PrecioProducto': sPrice}
+    return json.dumps({'Fecha': sDate, 'ListaEESSPrecio': [row('CERCA', sNear, '40,420000'), row('MEDIA', sMiddle, '40,430000'), row('LEJOS', sFar, '40,500000')]})
+
+
 class FakeGitHub:
     def __init__(self):
         self.mFiles, self.aCommits = {}, []
@@ -240,7 +246,22 @@ with sync_playwright() as p:
     oDesk.keyboard.press('Escape')
     expect(oDesk.locator('dialog')).to_have_count(0)
 
-    # 10. Forgotten password: the code lets in and the old password stops working
+    # 10. Baratas: takes the price of the Ministry, takes the trip off the saving and starts a refuel there
+    oDesk.route('**/*.gob.es/**', lambda oRoute: oRoute.fulfill(status=200, headers={'access-control-allow-origin': '*'}, content_type='application/json', body=prices('1,300', '1,500', '1,250')))
+    oDesk.route('**/raw.githubusercontent.com/**', lambda oRoute: oRoute.fulfill(status=200, headers={'access-control-allow-origin': '*'}, body=prices('1,900', '1,900', '1,900', '01/01/2020 10:00:00')))
+    oDesk.get_by_role('radio', name='Baratas').click()
+    expect(oDesk.locator('.totem h3')).to_have_text('Cerca')
+    expect(oDesk.locator('.totem-price .sr-only')).to_have_text('1,300')
+    expect(oDesk.locator('.offer')).to_have_count(3)
+    oDesk.get_by_role('radio', name='Precio').click()
+    expect(oDesk.locator('.offer').first).to_contain_text('Lejos')
+    oDesk.locator('.totem').get_by_role('button', name='Repostar aquí').click()
+    expect(oDesk.locator('[data-field=station]')).to_have_value(re.compile('^Cerca, '))
+    oDesk.wait_for_timeout(700)
+    oDesk.keyboard.press('Escape')
+    expect(oDesk.locator('dialog.sheet')).to_have_count(0)
+
+    # 11. Forgotten password: the code lets in and the old password stops working
     oThird, oLost = device(oBrowser, oGitHub)
     oLost.goto(BASE)
     oLost.get_by_role('button', name='He olvidado').click()
