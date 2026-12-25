@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.DS_Store
+# Built from node_modules by scripts/prepare-ocr.mjs
+public/ocr/runtime-*.wasm.gz
+# Never commit a personal export
+repostajes-*.json
+repostajes-*.csv
