@@ -1,49 +1,12 @@
-# Temporary: what the price service answers and whether a browser may read it
+# Temporary: what the official spreadsheet of prices holds. It never fails, so no e-mails
 name: Check prices
 on: { push: { branches: [gasolineras] } }
 permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 20
     steps:
-      - run: |
-          set +e
-          for b in https://energia.serviciosmin.gob.es/ServiciosRestCarburantes https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes; do
-            echo "=== $b"
-            curl -sS -m 60 -D h -o b.json -H 'Accept: application/json' -H 'Origin: https://rgbarco99.github.io' -w '%{http_code} %{size_download} bytes %{time_total}s\n' "$b/PreciosCarburantes/EstacionesTerrestres/FiltroProvincia/28"
-            cat h; head -c 1500 b.json; echo
-          done
-          python3 - <<'P'
-          import json
-          try:
-              d = json.load(open('b.json', encoding='utf-8-sig'))
-          except Exception as e:
-              print('no json', e)
-          P
-          b=https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes
-          for p in Listados/ProductosPetroliferos/ EstacionesTerrestres/ EstacionesTerrestresHist/FiltroProvinciaProducto/20-12-2026/28/1 EstacionesTerrestres/FiltroProvinciaProducto/28/1; do
-            echo "=== $p"; curl -sS -m 90 --compressed -o x.json -H 'Accept: application/json' -w '%{http_code} %{size_download} bytes %{time_total}s\n' "$b/$p"; head -c 900 x.json; echo
-            case $p in EstacionesTerrestres/) cp x.json all.json;; esac
-          done
-          curl -sS -m 60 -X OPTIONS -D - -o /dev/null -H 'Origin: https://rgbarco99.github.io' -H 'Access-Control-Request-Method: GET' "$b/EstacionesTerrestres/FiltroProvincia/28"
-          python3 - <<'P'
-          import json, collections
-          try:
-              d = json.load(open('all.json', encoding='utf-8-sig'))
-              l = d['ListaEESSPrecio']
-              print('Fecha', d['Fecha'], len(l))
-              n = lambda v: float(v.replace(',', '.'))
-              for k in l[0]:
-                  f = [x[k] for x in l if x[k]]
-                  print(k, '|', len(f), '|', f[:3])
-              print(collections.Counter(x['Tipo Venta'] for x in l))
-              m = [x for x in l if x['Provincia'] == 'MADRID' and x['Precio Gasolina 95 E5'] and x['Tipo Venta'] == 'P']
-              m.sort(key=lambda x: n(x['Precio Gasolina 95 E5']))
-              v = [n(x['Precio Gasolina 95 E5']) for x in m]
-              print('Madrid', len(m), v[0], v[len(v)//2], v[-1])
-              for x in m[:12]: print(x['Precio Gasolina 95 E5'], x['Rótulo'], x['Dirección'], x['Municipio'], x['Horario'])
-          except Exception as e:
-              print('no', repr(e))
-          P
-          exit 0
+      - uses: actions/checkout@v7
+      - run: pip install -q --break-system-packages xlrd==2.0.1 || true
+      - run: timeout 700 bash check.sh || true
