@@ -14,6 +14,7 @@ import { chronological, estimateTank } from './domain/stats'
 import type { Refuel } from './domain/types'
 import { session } from './lib/session'
 import { store } from './lib/store'
+import { loadStations } from './lib/stations'
 import { warmUpReader } from './ocr/client'
 import AccessView from './views/AccessView.vue'
 
@@ -48,7 +49,7 @@ watch(bInside, async (bNow) => {
   }
   // When there is nothing better to do, leave the photo reader ready for a pump without signal
   const oLink = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  if (sState.value === 'open' && !oLink?.saveData) setTimeout(warmUpReader, 4000)
+  if (sState.value === 'open' && !oLink?.saveData) setTimeout(() => (warmUpReader(), void loadStations()), 4000)
 }, { immediate: true })
 
 const oSync = computed(() => {

@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import FixedNumber from './FixedNumber.vue'
 import { formatDay, formatLongDay, formatNumber } from '../domain/format'
+import { splitStation } from '../domain/stations'
 import { averagePrice, findDoubtfulReadings, tankLegs } from '../domain/stats'
 import type { Refuel, Settings } from '../domain/types'
 import { reducedMotion } from '../motion/spring'
@@ -29,6 +30,7 @@ const aRows = computed(() =>
     refuel: oRefuel,
     leg: mLegs.value.get(oRefuel.id) ?? null,
     doubtful: oDoubtful.value.has(oRefuel.id),
+    ...splitStation(oRefuel.station),
     pricePlace: (oRefuel.price - oPriceScale.value.fLow) / oPriceScale.value.fSpan,
   })),
 )
@@ -108,7 +110,7 @@ defineExpose({ rowElement })
                   <template v-if="oRow.refuel.odometer !== null">
                     <span :class="{ 'is-doubtful': oRow.doubtful }"><FixedNumber :value="formatNumber(oRow.refuel.odometer)" /> km</span>
                   </template>
-                  <template v-else-if="oRow.refuel.station">{{ oRow.refuel.station }}</template>
+                  <template v-else-if="oRow.brand">{{ oRow.brand }}</template>
                 </small>
               </th>
               <td class="is-main"><FixedNumber :value="formatNumber(oRow.refuel.total, 2)" /><span class="unit"> €</span></td>
@@ -126,7 +128,7 @@ defineExpose({ rowElement })
                 <span v-else class="is-missing">–</span>
               </td>
               <td class="wide-only"><template v-if="oRow.leg"><FixedNumber :value="formatNumber(oRow.leg.km)" /></template><span v-else class="is-missing">–</span></td>
-              <td class="wide-only is-text">{{ oRow.refuel.station }}</td>
+              <td class="wide-only is-text is-station">{{ oRow.brand }}<small v-if="oRow.place">{{ oRow.place }}</small></td>
             </tr>
           </tbody>
         </table>
@@ -166,6 +168,8 @@ tbody th button:focus-visible { outline: none; }
 tbody tr:has(button:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
 tbody tr:active { background: var(--hover); }
 small { display: block; font-size: 0.8125rem; font-weight: 440; color: var(--ink-soft); min-height: 1.2em; }
+.is-station { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.is-station small { overflow: hidden; text-overflow: ellipsis; }
 .is-main { font-weight: 680; }
 .unit { font-weight: 480; }
 .is-missing { color: var(--ink-soft); }

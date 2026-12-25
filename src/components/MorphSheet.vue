@@ -281,7 +281,8 @@ defineExpose({ open, close, isOpen: bMounted, panel: oPanel, dialog: oDialog })
 <style scoped>
 .sheet {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-  margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: hidden;
+  margin: 0; padding: 0; border: 0; background: none; color: var(--ink);
+  overflow: clip; /* unlike hidden, a focused field cannot scroll it out of place */
 }
 .sheet::backdrop { background: none; }
 .sheet-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; }
@@ -291,7 +292,7 @@ defineExpose({ open, close, isOpen: bMounted, panel: oPanel, dialog: oDialog })
   inset: auto 0 -40px; max-height: calc(94dvh + 40px); border-radius: 26px 26px 0 0;
   display: flex; flex-direction: column;
 }
-.sheet-body { display: flex; flex-direction: column; min-height: 0; border-radius: inherit; overflow: hidden; }
+.sheet-body { display: flex; flex-direction: column; min-height: 0; border-radius: inherit; overflow: clip; }
 .sheet-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 22px 14px 12px var(--edge); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;

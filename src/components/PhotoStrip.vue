@@ -4,6 +4,9 @@ import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { Box } from '../domain/deduce'
 
+/** A photo taken from here is of this moment and this place; one from the library may not be. */
+export type PhotoSource = 'camera' | 'library'
+
 export interface PhotoItem {
   id: number
   url: string
@@ -16,7 +19,8 @@ export interface PhotoItem {
 }
 
 const oProps = defineProps<{ photos: PhotoItem[] }>()
-const oEmit = defineEmits<{ files: [aFiles: File[]]; remove: [iId: number] }>()
+const oEmit = defineEmits<{ files: [aFiles: File[], sSource: PhotoSource]; remove: [iId: number] }>()
+
 
 const bChoosing = ref(false)
 const bDropping = ref(false)
@@ -24,17 +28,17 @@ const oCamera = ref<HTMLInputElement>()
 const oGallery = ref<HTMLInputElement>()
 const mFigures = new Map<number, SVGSVGElement>()
 
-const onPick = (oEvent: Event): void => {
+const onPick = (oEvent: Event, sSource: PhotoSource): void => {
   const oInput = oEvent.target as HTMLInputElement
   const aFiles = [...(oInput.files ?? [])]
   oInput.value = '' // the same photo can be chosen again
   bChoosing.value = false
-  if (aFiles.length) oEmit('files', aFiles)
+  if (aFiles.length) oEmit('files', aFiles, sSource)
 }
 const onDrop = (oEvent: DragEvent): void => {
   bDropping.value = false
   const aFiles = [...(oEvent.dataTransfer?.files ?? [])].filter((oFile) => oFile.type.startsWith('image/'))
-  if (aFiles.length) oEmit('files', aFiles)
+  if (aFiles.length) oEmit('files', aFiles, 'library')
 }
 const setFigure = (iId: number, vElement: unknown): void => {
   if (vElement) mFigures.set(iId, vElement as SVGSVGElement)
@@ -86,8 +90,8 @@ defineExpose({ boxOnScreen })
       <button type="button" class="adder-choice" :tabindex="bChoosing ? 0 : -1" :aria-hidden="!bChoosing" @click="oCamera?.click()"><AppIcon name="camera" :size="26" /><span>Hacer foto</span></button>
       <button type="button" class="adder-choice" :tabindex="bChoosing ? 0 : -1" :aria-hidden="!bChoosing" @click="oGallery?.click()"><AppIcon name="images" :size="26" /><span>Elegir fotos</span></button>
     </div>
-    <input ref="oCamera" type="file" accept="image/*" capture="environment" hidden @change="onPick" />
-    <input ref="oGallery" type="file" accept="image/*" multiple hidden @change="onPick" />
+    <input ref="oCamera" type="file" accept="image/*" capture="environment" hidden @change="onPick($event, 'camera')" />
+    <input ref="oGallery" type="file" accept="image/*" multiple hidden @change="onPick($event, 'library')" />
   </div>
 </template>
 

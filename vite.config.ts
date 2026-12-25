@@ -53,6 +53,12 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
+            // List of stations: the saved copy at once, and the new one ready for the next time
+            urlPattern: ({ url }) => url.pathname.endsWith('/estaciones.json'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'stations', cacheableResponse: { statuses: [200] } },
+          },
+          {
             // Photo reader (about 10 MB): downloaded once, then it works without signal at the pump
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
             handler: 'CacheFirst',

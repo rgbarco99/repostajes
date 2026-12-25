@@ -5,6 +5,7 @@ import MonthBars from './MonthBars.vue'
 import RollNumber from './RollNumber.vue'
 import SegmentedControl from './SegmentedControl.vue'
 import { DAY_MS, daysBetween, formatDay, formatLongDay, formatMonthLong, formatNumber, parseDay, toDayString } from '../domain/format'
+import { splitStation } from '../domain/stations'
 import { byStation, chronological, inPeriod, monthlySpend, nextRefuelDate, summarize, type Period } from '../domain/stats'
 import type { Refuel, Settings } from '../domain/types'
 
@@ -86,7 +87,7 @@ const sPeriodText = computed(() => ({ '12m': 'En los últimos 12 meses', year: '
       <section v-if="oOrdered.length > 1">
         <header>
           <h3>Precio del litro</h3>
-          <p v-if="oPriceShown"><b><RollNumber instant :value="`${formatNumber(oPriceShown.price, 3)} €`" /></b> el {{ formatDay(oPriceShown.date) }}{{ oPriceShown.station ? `, ${oPriceShown.station}` : '' }}</p>
+          <p v-if="oPriceShown"><b><RollNumber instant :value="`${formatNumber(oPriceShown.price, 3)} €`" /></b> el {{ formatDay(oPriceShown.date) }}{{ oPriceShown.station ? `, ${splitStation(oPriceShown.station).brand}` : '' }}</p>
           <p v-else>El más barato, el {{ formatDay(oSummary.cheapest!.date) }}. La línea de puntos es tu media.</p>
         </header>
         <LineChart v-model:selected="sPricePoint" :points="aPricePoints" :from="oRange.from" :to="oRange.to" :reference="oSummary.avgPrice" :decimals="3" label="Precio del litro en cada repostaje" />
@@ -116,7 +117,7 @@ const sPeriodText = computed(() => ({ '12m': 'En los últimos 12 meses', year: '
         <header><h3>Gasolineras</h3><p>De más barata a más cara, por precio medio.</p></header>
         <ol class="stations">
           <li v-for="oStation in aStations" :key="oStation.station">
-            <span>{{ oStation.station }}</span><span class="hint">{{ oStation.count }} {{ oStation.count === 1 ? 'vez' : 'veces' }}</span><b>{{ formatNumber(oStation.avgPrice, 3) }} €/L</b>
+            <span>{{ splitStation(oStation.station).brand }}<small v-if="splitStation(oStation.station).place" class="hint">{{ splitStation(oStation.station).place }}</small></span><span class="hint">{{ oStation.count }} {{ oStation.count === 1 ? 'vez' : 'veces' }}</span><b>{{ formatNumber(oStation.avgPrice, 3) }} €/L</b>
           </li>
         </ol>
       </section>
@@ -143,6 +144,7 @@ section header p { color: var(--ink-soft); font-size: 0.9375rem; text-wrap: pret
 section header b { color: var(--ink); font-weight: 680; }
 .stations { list-style: none; margin: 0; padding: 0; }
 .stations li { display: grid; grid-template-columns: 1fr auto 6.5rem; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.stations small { display: block; }
 .stations b { font-weight: 640; text-align: right; }
 @media (min-width: 720px) { .stats { padding: 28px; } }
 @container (min-width: 700px) {

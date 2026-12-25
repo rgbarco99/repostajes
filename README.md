@@ -43,7 +43,16 @@ training/       generador de datos y entrenamiento del lector de siete segmentos
 public/ocr/     modelos ONNX (el runtime se genera al compilar)
 ```
 
+## Lista de gasolineras
+
+`public/estaciones.json` sale del registro oficial (Geoportal Gasolineras). La acción *Stations* la renueva los lunes y los jueves y
+publica la app si ha cambiado. Se puede lanzar a mano en *Actions → Stations → Run workflow*. Los servidores del Ministerio no
+siempre contestan a GitHub; si no lo hacen, se queda la lista anterior. Su fecha se ve al pie del buscador.
+
 ## Licencias de terceros
+
+Las gasolineras son datos del [Geoportal Gasolineras](https://geoportalgasolineras.es/) del Ministerio para la Transición Ecológica
+y el Reto Demográfico (CC BY 4.0), con nombres y direcciones abreviados.
 
 Los modelos `detector.onnx` y `printed.onnx` son PP-OCRv4 de [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
 (Apache 2.0), reducidos: pesos en 16 bits y solo caracteres latinos. `segments.onnx` está entrenado para esta app con

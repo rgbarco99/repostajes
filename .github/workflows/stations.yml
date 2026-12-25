@@ -1,0 +1,35 @@
+# Refreshes the list of petrol stations twice a week and publishes the app if it changed.
+name: Stations
+
+on:
+  schedule:
+    - cron: '23 4 * * 1,4'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/update_stations.py, .github/workflows/stations.yml]
+
+permissions:
+  contents: write
+  actions: write # to start Deploy: a push made by a workflow does not start others
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install --break-system-packages xlrd==2.0.1
+      - run: python3 scripts/update_stations.py
+      - name: Commit and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add public/estaciones.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Lista de gasolineras al día'
+          git pull --rebase
+          git push
+          if [ "$GITHUB_REF_NAME" = main ]; then gh workflow run deploy.yml --ref main; fi

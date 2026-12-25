@@ -62,7 +62,7 @@ const LITERS_RANGE = [0.5, 160]
 const TOTAL_RANGE = [1, 320]
 
 const aBrands = [
-  'Ballenoil', 'Plenoil', 'Petroprix', 'Repsol', 'Campsa', 'Petronor', 'Cepsa', 'Moeve', 'Galp', 'Shell', 'BP', 'Carrefour', 'Alcampo',
+  'Ballenoil', 'Plenoil', 'Plenergy', 'Petroprix', 'Repsol', 'Campsa', 'Petronor', 'Cepsa', 'Moeve', 'Galp', 'Shell', 'BP', 'Carrefour', 'Alcampo',
   'Eroski', 'Q8', 'Avia', 'Costco', 'Disa', 'Esclatoil', 'Bonarea', 'Beroil', 'GasExpress', 'Easygas', 'Meroil', 'Valcarce', 'Tamoil', 'Esso', 'Total Energies',
 ]
 

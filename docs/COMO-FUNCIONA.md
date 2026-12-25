@@ -41,6 +41,19 @@ Todo ocurre en un worker del navegador. La foto no se sube ni se guarda.
 
 La primera vez se descargan unos 10 MB, que quedan guardados para usarlo sin cobertura.
 
+## Gasolinera
+
+La lista (unas 11 500) viaja con la app y se busca en el propio dispositivo: ni la búsqueda ni la posición salen de él. Solo se
+guarda el nombre elegido, cifrado con lo demás. La gasolinera se rellena sola con la primera pista que haya:
+
+1. **Ubicación de la foto** (EXIF, en JPEG o HEIC). El iPhone la incluye en las fotos de la fototeca si *Opciones → Ubicación* está activado.
+2. **Ubicación del móvil**, si la foto se hace desde la app o tiene menos de 15 minutos. Safari quita la posición a las fotos hechas dentro
+   de una web, pero en ese momento el móvil sigue en la gasolinera.
+3. **Marca leída en la foto**, que además decide entre dos gasolineras contiguas. Sin ubicación, se usa la última visitada de esa marca.
+
+Se acepta la más cercana a menos de 250 m. Lo escrito a mano nunca se pisa. Al buscar, el orden es por distancia a la foto, al móvil
+o, si no se sabe nada, al centro de Madrid.
+
 ## Estadísticas
 
 - **Consumo real**: solo entre dos depósitos llenos con sus km, sumando los parciales de en medio. La media pondera por km.

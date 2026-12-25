@@ -141,6 +141,14 @@ with sync_playwright() as p:
     expect(oPage.get_by_text('Ya tienes uno igual')).to_be_visible()
     oPage.locator('[data-field=total]').fill('30')
     oPage.locator('[data-field=odometer]').fill('9838')
+    oStation = oPage.locator('[data-field=station]')
+    oStation.click()
+    oPage.keyboard.type('shell goya')
+    expect(oPage.get_by_role('option').first).to_contain_text('Goya')
+    oPage.get_by_role('option').first.click()
+    expect(oPage.get_by_role('option')).to_have_count(0)
+    sStation = oStation.input_value()
+    assert sStation.startswith('Shell, C. Goya') and sStation.endswith('Madrid'), sStation
     expect(oPage.get_by_text(re.compile(r'438 km desde el .+, a 5,04 L/100 km'))).to_be_visible()
     oPage.get_by_role('button', name='Guardar repostaje').click()
     expect(oPage.locator('tbody tr')).to_have_count(9)
@@ -169,6 +177,7 @@ with sync_playwright() as p:
     oDesk.get_by_label('Contraseña').fill(PASSWORD)
     oDesk.get_by_role('button', name='Entrar').click()
     expect(oDesk.locator('tbody tr')).to_have_count(10)
+    expect(oDesk.locator('.is-station', has_text='Goya')).to_have_count(1)
     fill_refuel(oPage, '11', '1,5')
     oPage.get_by_role('button', name='Guardar repostaje').click()
     oPage.wait_for_timeout(1500)
@@ -209,7 +218,26 @@ with sync_playwright() as p:
     oDesk.wait_for_timeout(1200)
     shot(oDesk, 'desk-stats-all')
 
-    # 9. Forgotten password: the code lets in and the old password stops working
+    expect(oDesk.locator('.stations li', has_text='Goya')).to_have_count(1)
+
+    # 9. Keyboard only, and Escape closes the list but not the form
+    oDesk.locator('.add').click()
+    oDesk.wait_for_timeout(700)
+    oDesk.locator('[data-field=station]').focus()
+    expect(oDesk.get_by_role('option').first).to_contain_text('Goya')  # used before: goes first
+    oDesk.keyboard.type('lugo')
+    oDesk.keyboard.press('ArrowDown')
+    oDesk.keyboard.press('Enter')
+    assert 'Lugo' in oDesk.locator('[data-field=station]').input_value()
+    oDesk.keyboard.press('Tab')
+    oDesk.locator('[data-field=station]').focus()
+    oDesk.keyboard.press('Escape')
+    expect(oDesk.get_by_role('option')).to_have_count(0)
+    expect(oDesk.locator('dialog')).to_have_count(1)
+    oDesk.keyboard.press('Escape')
+    expect(oDesk.locator('dialog')).to_have_count(0)
+
+    # 10. Forgotten password: the code lets in and the old password stops working
     oThird, oLost = device(oBrowser, oGitHub)
     oLost.goto(BASE)
     oLost.get_by_role('button', name='He olvidado').click()

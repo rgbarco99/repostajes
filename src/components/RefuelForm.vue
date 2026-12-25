@@ -2,12 +2,15 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import HoldButton from './HoldButton.vue'
-import PhotoStrip, { type PhotoItem } from './PhotoStrip.vue'
+import PhotoStrip, { type PhotoItem, type PhotoSource } from './PhotoStrip.vue'
+import StationField from './StationField.vue'
 import { pumpMatches, type Deduction, type FieldName } from '../domain/deduce'
 import { daysBetween, formatDay, formatNumber, parseOdometer, parsePumpField, parseTyped, toDayString } from '../domain/format'
+import { formatDistance, stationAt, type Point } from '../domain/stations'
 import { chronological } from '../domain/stats'
 import { round2, round3, type Refuel } from '../domain/types'
-import { readPhotoDay } from '../lib/exif'
+import { readPhotoInfo, type PhotoInfo } from '../lib/exif'
+import { loadStations, locate } from '../lib/stations'
 import { readPhoto } from '../ocr/client'
 import { reducedMotion, tick } from '../motion/spring'
 
@@ -107,6 +110,53 @@ const oTwin = computed(() =>
 
 const aStations = computed(() => [...new Set([...aOthers.value].reverse().map((oItem) => oItem.station).filter(Boolean))])
 
+/* --- Station: from the place of the photo, or from where the phone is -------------------- */
+
+const oPhotoPlace = ref<Point | null>(null)
+const sStationHint = ref('')
+const bStationByHand = ref(!!oInitial?.station)
+let sPhotoBrand: string | null = null
+
+const onStationTyped = (): void => {
+  bStationByHand.value = true
+  sStationHint.value = ''
+}
+
+async function placeStation(oPlace: Point, sFrom: 'photo' | 'here'): Promise<void> {
+  const oFound = stationAt(await loadStations(), oPlace, { brand: sPhotoBrand, usedLabels: aStations.value })
+  if (bStationByHand.value) return
+  if (!oFound) {
+    sStationHint.value = sFrom === 'photo' ? 'No hay ninguna gasolinera donde se hizo la foto. Búscala por nombre.' : 'No hay ninguna gasolinera donde estás. Búscala por nombre.'
+    return
+  }
+  oForm.station = oFound.station.label
+  sStationHint.value = `${sFrom === 'photo' ? 'Por la ubicación de la foto' : 'Por tu ubicación'}, a ${formatDistance(oFound.km)}. Si no es esta, cámbiala.`
+  await nextTick()
+  if (!reducedMotion()) oRoot.value?.querySelector('[data-field=station]')?.animate([{ backgroundColor: 'var(--fuel)' }, {}], { duration: 700, easing: 'ease-out' })
+}
+
+const JUST_TAKEN_MS = 15 * 60_000
+const bIPhone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+async function findStation(oInfo: PhotoInfo, sSource: PhotoSource): Promise<void> {
+  if (bStationByHand.value) return
+  if (oInfo.place) {
+    oPhotoPlace.value = oInfo.place
+    return placeStation(oInfo.place, 'photo')
+  }
+  // Phones remove the place from photos taken inside a web page, but then the phone is still there
+  const bJustTaken = oInfo.taken !== null && Math.abs(Date.now() - oInfo.taken.getTime()) < JUST_TAKEN_MS
+  if (sSource === 'camera' || bJustTaken) {
+    const oPlace = await locate()
+    if (oPlace) return placeStation(oPlace, 'here')
+    if (!bStationByHand.value && !oForm.station) sStationHint.value = 'Sin permiso de ubicación. Búscala por nombre.'
+    return
+  }
+  if (!oPhotoPlace.value && !oForm.station) {
+    sStationHint.value = bIPhone ? 'La foto no trae ubicación. Al elegirla, toca Opciones y activa Ubicación.' : 'La foto no trae ubicación. Búscala por nombre.'
+  }
+}
+
 /* --- Photos --------------------------------------------------------------------------- */
 
 const aPhotos = ref<PhotoItem[]>([])
@@ -173,14 +223,17 @@ const describe = (oResult: Deduction): string => {
   return `Leído: ${sList}`
 }
 
-async function addPhoto(oFile: File): Promise<void> {
+async function addPhoto(oFile: File, sSource: PhotoSource): Promise<void> {
   const oPhoto: PhotoItem = { id: ++iNextPhoto, url: URL.createObjectURL(oFile), state: 'reading', width: 0, height: 0, boxes: [], hits: [], message: 'Leyendo…' }
   aPhotos.value.push(oPhoto)
   const oLive = aPhotos.value.find((oItem) => oItem.id === oPhoto.id) as PhotoItem
   const oReading = oPreviousReading.value
+  const oInfoReading = readPhotoInfo(oFile)
+  // The place does not wait for the figures
+  void oInfoReading.then((oInfo) => findStation(oInfo, sSource))
   try {
-    const [sDay, oRead] = await Promise.all([
-      readPhotoDay(oFile),
+    const [{ day: sDay }, oRead] = await Promise.all([
+      oInfoReading,
       readPhoto(
         oFile,
         { lastOdometer: oReading?.odometer ?? null, daysSinceLast: oReading ? Math.max(1, daysBetween(oReading.date, sToday)) : null, lastPrice: oPrevious.value?.price ?? null, today: sToday },
@@ -196,7 +249,11 @@ async function addPhoto(oFile: File): Promise<void> {
       const sTaken = oResult.date ?? sDay
       if (sTaken && sTaken <= sToday) oForm.date = sTaken
     }
-    if (oResult.station && !oForm.station) oForm.station = oResult.station
+    if (oResult.station) {
+      sPhotoBrand = oResult.station
+      if (oPhotoPlace.value) void placeStation(oPhotoPlace.value, 'photo')
+      else if (!oForm.station) oForm.station = aStations.value.find((sLabel) => sLabel.startsWith(oResult.station as string)) ?? oResult.station
+    }
     if (oResult.kind === 'pump') {
       const oComputed = aEntries.find(([, oFound]) => !oFound.box)
       oWorkedOut.value = (oComputed?.[0] as PumpField | undefined) ?? null
@@ -215,12 +272,14 @@ async function addPhoto(oFile: File): Promise<void> {
     Object.assign(oLive, { state: 'failed', message: oError instanceof Error && oError.message ? oError.message : 'No se puede leer esta foto.' })
   }
 }
-const addPhotos = (aFiles: File[]): void => aFiles.slice(0, 4).forEach((oFile) => void addPhoto(oFile))
+const addPhotos = (aFiles: File[], sSource: PhotoSource): void => aFiles.slice(0, 4).forEach((oFile) => void addPhoto(oFile, sSource))
 const removePhoto = (iId: number): void => {
   const oPhoto = aPhotos.value.find((oItem) => oItem.id === iId)
   if (oPhoto) URL.revokeObjectURL(oPhoto.url)
   aPhotos.value = aPhotos.value.filter((oItem) => oItem.id !== iId)
-  if (!aPhotos.value.length) aNumbers.value = []
+  if (aPhotos.value.length) return
+  aNumbers.value = []
+  oPhotoPlace.value = null
 }
 onBeforeUnmount(() => aPhotos.value.forEach((oPhoto) => URL.revokeObjectURL(oPhoto.url)))
 
@@ -229,7 +288,7 @@ const onPaste = (oEvent: ClipboardEvent): void => {
   const aFiles = [...(oEvent.clipboardData?.files ?? [])].filter((oFile) => oFile.type.startsWith('image/'))
   if (!aFiles.length) return
   oEvent.preventDefault()
-  addPhotos(aFiles)
+  addPhotos(aFiles, 'library')
 }
 
 /** Any number of the photo, to fix by hand what was read wrong. */
@@ -303,17 +362,16 @@ const submit = (): void => {
       <button v-for="(oNumber, iIndex) in aNumbers" :key="iIndex" type="button" class="press" @pointerdown.prevent @click="usePhotoNumber(oNumber)">{{ oNumber.text }}</button>
     </div>
 
-    <label class="field">
-      <span>Kilómetros del coche</span>
-      <input v-model="oForm.odometer" class="input" data-field="odometer" inputmode="numeric" :placeholder="oPreviousReading ? formatNumber(oPreviousReading.odometer as number) : ''" @focus="sFocused = 'odometer'" />
-      <small class="hint" :class="{ 'hint--warn': oOdometerHint.warn }">{{ oOdometerHint.text }}</small>
-    </label>
-
     <div class="pair">
+      <label class="field">
+        <span>Kilómetros del coche</span>
+        <input v-model="oForm.odometer" class="input" data-field="odometer" inputmode="numeric" aria-describedby="odometer-hint" :placeholder="oPreviousReading ? formatNumber(oPreviousReading.odometer as number) : ''" @focus="sFocused = 'odometer'" />
+      </label>
       <label class="field"><span>Fecha</span><input v-model="oForm.date" class="input" type="date" :max="sToday" /></label>
-      <label class="field"><span>Gasolinera</span><input v-model="oForm.station" class="input" list="stations" enterkeyhint="done" /></label>
-      <datalist id="stations"><option v-for="sStation in aStations" :key="sStation" :value="sStation" /></datalist>
+      <small id="odometer-hint" class="hint pair-hint" :class="{ 'hint--warn': oOdometerHint.warn }">{{ oOdometerHint.text }}</small>
     </div>
+
+    <StationField v-model="oForm.station" :used="aStations" :photo-place="oPhotoPlace" :hint="sStationHint" @typed="onStationTyped" />
 
     <label class="switch">
       <input v-model="oForm.full" type="checkbox" role="switch" />
@@ -357,6 +415,7 @@ const submit = (): void => {
 .numbers button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--fuel) 28%, var(--paper)); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair .input { min-width: 0; }
+.pair-hint { grid-column: 1 / -1; margin-top: -5px; }
 .switch { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .switch b { display: block; font-weight: 580; }
