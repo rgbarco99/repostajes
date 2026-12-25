@@ -142,13 +142,16 @@ with sync_playwright() as p:
     oPage.locator('[data-field=total]').fill('30')
     oPage.locator('[data-field=odometer]').fill('9838')
     oStation = oPage.locator('[data-field=station]')
-    oStation.click()
+    oStation.tap()
+    oFinder = oPage.locator('.finder')
+    assert oFinder.locator('input').bounding_box()['y'] < 30, 'the box must be at the top before the keyboard comes up'
     oPage.keyboard.type('shell goya')
     expect(oPage.get_by_role('option').first).to_contain_text('Goya')
     oPage.get_by_role('option').first.click()
     expect(oPage.get_by_role('option')).to_have_count(0)
-    sStation = oStation.input_value()
-    assert sStation.startswith('Shell, C. Goya') and sStation.endswith('Madrid'), sStation
+    expect(oFinder).to_be_hidden()
+    sStation = oStation.inner_text()
+    assert sStation.startswith('Shell\nC. Goya') and sStation.endswith('Madrid'), sStation
     expect(oPage.get_by_text(re.compile(r'438 km desde el .+, a 5,04 L/100 km'))).to_be_visible()
     oPage.get_by_role('button', name='Guardar repostaje').click()
     expect(oPage.locator('tbody tr')).to_have_count(9)

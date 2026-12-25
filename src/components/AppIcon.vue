@@ -14,6 +14,7 @@ const mPaths = {
   copy: 'M9 9h10v10.5H9zM15 9V4.5H5V15h4',
   download: 'M12 4.5v10M7.8 10.6L12 14.8l4.2-4.2M5 19.5h14',
   pin: 'M12 20.5s6.5-5.6 6.5-10.6a6.5 6.5 0 10-13 0c0 5 6.5 10.6 6.5 10.6zM12 12.2a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6z',
+  search: 'M10.8 17.1a6.3 6.3 0 100-12.6 6.3 6.3 0 000 12.6zM15.4 15.4l4.6 4.6',
   upload: 'M12 15V5M7.8 9.2L12 5l4.2 4.2M5 19.5h14',
 } as const
 defineProps<{ name: keyof typeof mPaths; size?: number }>()
