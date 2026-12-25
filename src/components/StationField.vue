@@ -67,7 +67,7 @@ const open = async (): Promise<void> => {
   oInput.value?.select()
   // The keyboard takes half of the phone: the field goes to the top and the list below it
   const oScroller = oRoot.value?.closest('.sheet-content')
-  if (oScroller && matchMedia('(pointer: coarse)').matches) {
+  if (oScroller) {
     const fAbove = (oRoot.value as HTMLElement).getBoundingClientRect().top - oScroller.getBoundingClientRect().top
     oScroller.scrollBy({ top: fAbove - 4, behavior: reducedMotion() ? 'instant' : 'smooth' })
   }
