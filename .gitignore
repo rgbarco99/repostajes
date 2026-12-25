@@ -7,3 +7,4 @@ public/ocr/runtime-*.wasm.gz
 # Never commit a personal export
 repostajes-*.json
 repostajes-*.csv
+__pycache__/
