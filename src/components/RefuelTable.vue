@@ -140,6 +140,8 @@ defineExpose({ rowElement })
 </template>
 
 <style scoped>
+/* Columns depend on the room the table has, not on the window */
+.log { container-type: inline-size; }
 .log-slot { overflow: hidden; padding: 0 10px; margin: 0 -10px; }
 .log-paper {
   background: var(--paper); padding: 6px 0 22px; overflow: hidden;
@@ -180,8 +182,8 @@ small { display: block; font-size: 0.8125rem; font-weight: 440; color: var(--ink
 .log-more svg { transition: transform var(--time-snappy) var(--ease-snappy); }
 .is-turned { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) { tbody tr:hover { background: var(--hover); } }
-@media (max-width: 380px) { th, td { padding-inline: 4px; font-size: 0.9375rem; } .unit { display: none; } }
-@media (min-width: 720px) {
+@container (max-width: 350px) { th, td { padding-inline: 4px; font-size: 0.9375rem; } .unit { display: none; } }
+@container (min-width: 660px) {
   .wide-only { display: table-cell; }
   .narrow-only { display: none; }
   tr > :nth-child(5) { padding-right: 6px; }

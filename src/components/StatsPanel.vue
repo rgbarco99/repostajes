@@ -47,7 +47,7 @@ const sPeriodText = computed(() => ({ '12m': 'En los últimos 12 meses', year: '
 </script>
 
 <template>
-  <div class="stats">
+  <div class="stats-room"><div class="stats">
     <SegmentedControl v-model="sPeriod" :options="aPeriods" label="Periodo" small />
 
     <p v-if="!oSummary.count" class="stats-empty hint">No hay repostajes en este periodo.</p>
@@ -121,10 +121,11 @@ const sPeriodText = computed(() => ({ '12m': 'En los últimos 12 meses', year: '
         </ol>
       </section>
     </template>
-  </div>
+  </div></div>
 </template>
 
 <style scoped>
+.stats-room { container-type: inline-size; }
 .stats { --series: var(--focus); background: var(--paper); border-radius: 18px; padding: var(--edge); display: grid; gap: 26px; grid-template-columns: minmax(0, 1fr); }
 .stats-lead { font-size: 1.3125rem; line-height: 1.4; font-weight: 480; text-wrap: pretty; }
 .stats-lead b { font-weight: 700; }
@@ -143,8 +144,8 @@ section header b { color: var(--ink); font-weight: 680; }
 .stations { list-style: none; margin: 0; padding: 0; }
 .stations li { display: grid; grid-template-columns: 1fr auto 6.5rem; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .stations b { font-weight: 640; text-align: right; }
-@media (min-width: 720px) {
-  .stats { padding: 28px; }
+@media (min-width: 720px) { .stats { padding: 28px; } }
+@container (min-width: 700px) {
   .figures { grid-template-columns: repeat(4, 1fr); }
   .figures > div { padding-inline: 16px 12px !important; border-left: 1px solid var(--line); }
   .figures > div:first-child { border-left: 0; padding-left: 0 !important; }
