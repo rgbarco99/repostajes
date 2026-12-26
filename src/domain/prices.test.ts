@@ -22,6 +22,8 @@ describe('opening hours', () => {
   })
   it('says nothing when it does not understand', () => {
     expect(readHours('Consultar')).toBeNull()
+    expect(readHours('L: 07:00-22:00')).toBeNull() // only Monday: a form half filled in
+    expect(readHours('L-S: 8:00 -14:00; D: 7:00-10:00')).not.toBeNull()
     expect(openState('', 0, 0)).toBeNull()
   })
   it('uses the time of the station', () => {

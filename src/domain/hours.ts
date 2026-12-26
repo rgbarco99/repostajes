@@ -36,6 +36,8 @@ export function readHours(sHours: string): Slot[][] | null {
     }
     if (aSlots.length) bAny = true
   }
+  // About one in twenty-five gives only the hours of Monday: they mean every day, or nobody finished typing
+  if (aWeek.slice(1).every((aSlots) => !aSlots.length)) return null
   return bAny ? aWeek : null
 }
 
