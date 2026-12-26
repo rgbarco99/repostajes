@@ -51,7 +51,7 @@ siempre contestan a GitHub; si no lo hacen, se queda la lista anterior. Su fecha
 
 ## Precios
 
-La pestaña *Baratas* pide los precios de la provincia al Ministerio desde el propio dispositivo, solo al abrirla y como mucho cada
+La pestaña *Buscar* pide los precios de la provincia al Ministerio desde el propio dispositivo, solo al abrirla y como mucho cada
 25 minutos. Por si no responde o no deja leerlos desde una web, la acción *Prices* los copia seis veces al día a la rama
 [`precios`](https://github.com/rgbarco99/repostajes/tree/precios), que siempre tiene un solo commit. La app enseña los más recientes de
 los dos y su fecha.

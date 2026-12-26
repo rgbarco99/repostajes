@@ -25,7 +25,7 @@ const { needRefresh: bNewVersion, updateServiceWorker: updateApp } = useRegister
 
 type View = 'log' | 'stats' | 'cheap'
 const sView = ref<View>('log')
-const aViews: { value: View; label: string }[] = [{ value: 'log', label: 'Registro' }, { value: 'stats', label: 'Estadísticas' }, { value: 'cheap', label: 'Baratas' }]
+const aViews: { value: View; label: string }[] = [{ value: 'log', label: 'Registro' }, { value: 'stats', label: 'Estadísticas' }, { value: 'cheap', label: 'Buscar' }]
 const sMotion = ref<'ahead' | 'back'>('ahead') // the views are side by side, in the order of the tabs
 const placeOf = (sWhich: View): number => aViews.findIndex((oView) => oView.value === sWhich)
 watch(sView, (sNew, sOld) => (sMotion.value = placeOf(sNew) > placeOf(sOld) ? 'ahead' : 'back'), { flush: 'sync' })
@@ -40,7 +40,7 @@ const oRefuelSheet = ref<InstanceType<typeof MorphSheet>>()
 const oSettingsSheet = ref<InstanceType<typeof MorphSheet>>()
 const oAddButton = ref<HTMLButtonElement>()
 const oEditing = ref<Refuel | null>(null)
-const sNewStation = ref('') // chosen in Baratas
+const sNewStation = ref('') // chosen in Buscar
 
 /* --- Session --------------------------------------------------------------------------- */
 

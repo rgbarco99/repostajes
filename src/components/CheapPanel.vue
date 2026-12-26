@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /* Where it pays to fill up now. The cheapest is not always the answer: the way there and
    back also burns fuel, and that comes off what it saves. */
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import FinderDialog from './FinderDialog.vue'
 import PriceChart from './PriceChart.vue'
 import RollNumber from './RollNumber.vue'
 import SegmentedControl from './SegmentedControl.vue'
 import StationList from './StationList.vue'
+import WordSelect from './WordSelect.vue'
 import type { StationRow } from './StationField.vue'
 import { formatNumber } from '../domain/format'
 import { clockAt, openState, type OpenState } from '../domain/hours'
@@ -54,6 +55,9 @@ const aLiters = computed(() => {
   const aSteps = Array.from({ length: Math.floor(iTank / 5) }, (_, iIndex) => (iIndex + 1) * 5)
   return [...new Set([...aSteps, iUsualLiters, iTank])].sort((iLeft, iRight) => iLeft - iRight)
 })
+const aLiterOptions = computed(() => aLiters.value.map((iOption) => ({ value: iOption, label: `${iOption} L`, note: iOption === iUsualLiters ? 'lo que sueles' : undefined })))
+const aFuelOptions = (Object.keys(mFuels) as Fuel[]).map((sKey) => ({ value: sKey, label: mFuels[sKey].label }))
+const aRadiusOptions = aRadii.map((iOption) => ({ value: iOption, label: `${iOption} km` }))
 const fConsumption = computed(() => averageConsumption(tankLegs(oProps.refuels, oProps.settings.tankLiters).slice(-6)) ?? 5)
 
 /* --- From where ------------------------------------------------------------------------------ */
@@ -144,6 +148,12 @@ const aSorted = computed(() => (sOrder.value === 'saving' ? oResult.value.offers
 const aListed = computed(() => aSorted.value.slice(0, iShown.value).map((oOffer) => ({ ...oOffer, state: stateOf(oOffer), used: oUsed.value.has(oOffer.label) })))
 const saySaving = (fSaving: number): string => (Math.abs(fSaving) < 0.05 ? 'Como la media' : fSaving > 0 ? `Ahorras ${formatNumber(fSaving, 2)} €` : `${formatNumber(-fSaving, 2)} € más`)
 
+/* On a phone there is no room for it: the points end up squashed together */
+const oWide = matchMedia('(min-width: 720px) and (min-height: 500px)')
+const bChart = ref(oWide.matches)
+const onWide = (): void => void (bChart.value = oWide.matches)
+onMounted(() => oWide.addEventListener('change', onWide))
+onBeforeUnmount(() => oWide.removeEventListener('change', onWide))
 const sPointed = ref<string | null>(null)
 const oPointed = computed(() => oResult.value.offers.find((oOffer) => oOffer.label === sPointed.value) ?? null)
 
@@ -158,11 +168,11 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
   <div class="cheap-room"><div class="cheap">
     <p class="ask">
       Voy a echar
-      <span class="pick"><b>{{ iLiters }} L</b><select v-model="iLiters" aria-label="Litros"><option v-for="iOption in aLiters" :key="iOption" :value="iOption">{{ iOption }} L{{ iOption === iUsualLiters ? ', lo que sueles' : '' }}</option></select></span>
+      <WordSelect v-model="iLiters" :options="aLiterOptions" label="Litros" />
       de
-      <span class="pick"><b>{{ mFuels[sFuel].label }}</b><select v-model="sFuel" aria-label="Carburante"><option v-for="(oFuel, sKey) in mFuels" :key="sKey" :value="String(sKey)">{{ oFuel.label }}</option></select></span>
+      <WordSelect v-model="sFuel" :options="aFuelOptions" label="Carburante" />
       a menos de
-      <span class="pick"><b>{{ iRadius }} km</b><select v-model="iRadius" aria-label="Distancia"><option v-for="iOption in aRadii" :key="iOption" :value="iOption">{{ iOption }} km</option></select></span>
+      <WordSelect v-model="iRadius" :options="aRadiusOptions" label="Distancia" />
       de
       <button type="button" class="pick" aria-haspopup="dialog" :aria-label="`Sitio: ${sPlace}`" @click="oFinder?.open($event.currentTarget as HTMLElement)"><b>{{ sPlace }}</b></button>
     </p>
@@ -199,7 +209,7 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
         </div>
       </section>
 
-      <section v-if="oResult.offers.length > 2 && oResult.average">
+      <section v-if="bChart && oResult.offers.length > 2 && oResult.average">
         <header>
           <h3>Precio y distancia</h3>
           <p v-if="oPointed"><b>{{ formatNumber(oPointed.price, 3) }} €</b> en {{ oPointed.brand }}, a {{ formatDistance(oPointed.km) }}. {{ saySaving(oPointed.saving) }}{{ oPointed.saving <= -0.05 ? ' que la media' : '' }}.</p>
@@ -253,8 +263,6 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
 .ask { font-size: 1.3125rem; line-height: 1.75; font-weight: 480; }
 .pick { position: relative; display: inline-block; font-size: inherit; line-height: 1.35; border-bottom: 2px solid var(--fuel); transition: border-color 160ms; }
 .pick b { font-weight: 700; }
-.pick select { position: absolute; inset: -6px 0; width: 100%; font-size: 1rem; opacity: 0; cursor: pointer; appearance: none; }
-.pick:has(select:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .here { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -14px 0 -8px; font-weight: 640; color: var(--focus); }
 
 .totem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; border-radius: 18px; background: var(--field); color: var(--field-ink); }

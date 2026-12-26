@@ -246,12 +246,19 @@ with sync_playwright() as p:
     oDesk.keyboard.press('Escape')
     expect(oDesk.locator('dialog')).to_have_count(0)
 
-    # 10. Baratas: takes the price of the Ministry, takes the trip off the saving and starts a refuel there
+    # 10. Buscar: takes the price of the Ministry, takes the trip off the saving and starts a refuel there
     oDesk.route('**/*.gob.es/**', lambda oRoute: oRoute.fulfill(status=200, headers={'access-control-allow-origin': '*'}, content_type='application/json', body=prices('1,300', '1,500', '1,250')))
     oDesk.route('**/raw.githubusercontent.com/**', lambda oRoute: oRoute.fulfill(status=200, headers={'access-control-allow-origin': '*'}, body=prices('1,900', '1,900', '1,900', '01/01/2020 10:00:00')))
-    oDesk.get_by_role('radio', name='Baratas').click()
+    oDesk.get_by_role('radio', name='Buscar').click()
     expect(oDesk.locator('.totem h3')).to_have_text('Cerca')
     expect(oDesk.locator('.totem-price .sr-only')).to_have_text('1,300')
+    expect(oDesk.locator('.offer')).to_have_count(3)
+    oDesk.get_by_role('combobox', name='Distancia').click()
+    oDesk.get_by_role('option', name='5 km', exact=True).click()
+    expect(oDesk.locator('.offer')).to_have_count(2)
+    oDesk.keyboard.press('ArrowDown')  # with the keyboard: opens it, types and accepts
+    oDesk.keyboard.type('10')
+    oDesk.keyboard.press('Enter')
     expect(oDesk.locator('.offer')).to_have_count(3)
     oDesk.get_by_role('radio', name='Precio').click()
     expect(oDesk.locator('.offer').first).to_contain_text('Lejos')

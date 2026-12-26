@@ -55,13 +55,13 @@ guarda el nombre elegido, cifrado con lo demás. La gasolinera se rellena sola c
 Se acepta la más cercana a menos de 250 m. Lo escrito a mano nunca se pisa. Al buscar, el orden es por distancia a la foto, al móvil
 o, si no se sabe nada, al centro de Madrid.
 
-## Baratas
+## Buscar
 
 - **De dónde salen los precios**: del servicio del Ministerio (por provincia y carburante), de la copia de la rama `precios` o de lo último
   guardado en el dispositivo; gana el más reciente. El Ministerio ve la IP y la provincia que se pide, no la ubicación.
 - **Ahorro**: `precio medio de la zona × litros − precio × (litros + lo que gasta la ida y la vuelta)`. La distancia es en línea recta por 1,3,
   y el consumo, el medido en los últimos depósitos. Los litros empiezan en la mediana de los seis últimos repostajes.
-- **La línea de la gráfica** es el precio con el que, a cada distancia, se gasta lo mismo que echando al precio medio sin moverse.
+- **La línea de la gráfica** (solo en ordenador y tablet) es el precio con el que, a cada distancia, se gasta lo mismo que echando al precio medio sin moverse.
 - **La que se propone** es la que más ahorra de las que están abiertas en ese momento según su horario. Los festivos no se conocen.
 - No cuenta descuentos de apps o tarjetas ni las gasolineras que solo venden a socios.
 
