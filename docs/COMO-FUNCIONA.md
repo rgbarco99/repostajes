@@ -63,6 +63,8 @@ o, si no se sabe nada, al centro de Madrid.
   y el consumo, el medido en los últimos depósitos. Los litros empiezan en la mediana de los seis últimos repostajes.
 - **La línea de la gráfica** (solo en ordenador y tablet) es el precio con el que, a cada distancia, se gasta lo mismo que echando al precio medio sin moverse.
 - **La que se propone** es la que más ahorra de las que están abiertas en ese momento según su horario. Los festivos no se conocen.
+- **Cómo llegar**: con ratón abre Google Maps en otra pestaña. En móvil y tablet pregunta: Waze, Google Maps o Apple Maps (esta solo en Apple). iOS no
+  ofrece esa lista a las webs ni dice qué apps hay instaladas; si falta la elegida, se abre su web.
 - No cuenta descuentos de apps o tarjetas ni las gasolineras que solo venden a socios.
 
 ## Estadísticas

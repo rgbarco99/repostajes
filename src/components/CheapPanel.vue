@@ -6,6 +6,7 @@ import AppIcon from './AppIcon.vue'
 import FinderDialog from './FinderDialog.vue'
 import PriceChart from './PriceChart.vue'
 import RollNumber from './RollNumber.vue'
+import RouteSheet from './RouteSheet.vue'
 import SegmentedControl from './SegmentedControl.vue'
 import StationList from './StationList.vue'
 import WordSelect from './WordSelect.vue'
@@ -13,6 +14,7 @@ import type { StationRow } from './StationField.vue'
 import { formatNumber } from '../domain/format'
 import { clockAt, openState, type OpenState } from '../domain/hours'
 import { compareOffers, indexSpots, listTowns, mFuels, nameRows, provincesAround, sayWhen, searchTowns, type Fuel, type Offer, type Town } from '../domain/prices'
+import { routeTo } from '../domain/routes'
 import { formatDistance, MADRID } from '../domain/stations'
 import { averageConsumption, chronological, tankLegs } from '../domain/stats'
 import type { Refuel, Settings } from '../domain/types'
@@ -157,10 +159,15 @@ onBeforeUnmount(() => oWide.removeEventListener('change', onWide))
 const sPointed = ref<string | null>(null)
 const oPointed = computed(() => oResult.value.offers.find((oOffer) => oOffer.label === sPointed.value) ?? null)
 
-/** Opens the maps of the phone. Only then does the position of the station leave the app. */
-const bApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent)
-const mapLink = (oOffer: Offer): string =>
-  bApple ? `https://maps.apple.com/?daddr=${oOffer.latitude},${oOffer.longitude}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${oOffer.latitude},${oOffer.longitude}`
+/* With a mouse, straight to Google Maps in another tab. Where people touch the screen, the
+   phone asks which maps. Only then does the position of the station leave the app. */
+const bTouch = matchMedia('(pointer: coarse)').matches
+const oRoute = ref<InstanceType<typeof RouteSheet>>()
+const onRoute = (oOffer: Offer, oEvent: Event): void => {
+  if (!bTouch) return
+  oEvent.preventDefault()
+  void oRoute.value?.open({ latitude: oOffer.latitude, longitude: oOffer.longitude, name: oOffer.brand, place: oOffer.place })
+}
 const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.label, oEvent.currentTarget as HTMLElement)
 </script>
 
@@ -204,7 +211,7 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
           <template v-else>Por aquí hay poca diferencia de precio. Contando el viaje, esta es la que menos te cuesta.</template>
         </p>
         <div class="totem-actions">
-          <a class="button button--fuel" :href="mapLink(oBest)" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+          <a class="button button--fuel" :href="routeTo('google', oBest)" target="_blank" rel="noopener noreferrer" :aria-haspopup="bTouch ? 'dialog' : undefined" @click="onRoute(oBest, $event)">Cómo llegar</a>
           <button type="button" class="button totem-refuel" @click="refuelAt(oBest, $event)">Repostar aquí</button>
         </div>
       </section>
@@ -233,7 +240,7 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
             </button>
             <div class="offer-more" :inert="sOpen !== oOffer.label"><div>
               <p v-if="oOffer.hours" class="hint">Horario: {{ oOffer.hours }}</p>
-              <a class="button button--line" :href="mapLink(oOffer)" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+              <a class="button button--line" :href="routeTo('google', oOffer)" target="_blank" rel="noopener noreferrer" :aria-haspopup="bTouch ? 'dialog' : undefined" @click="onRoute(oOffer, $event)">Cómo llegar</a>
               <button type="button" class="button button--line" @click="refuelAt(oOffer, $event)">Repostar aquí</button>
             </div></div>
           </li>
@@ -248,6 +255,7 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
       El viaje se calcula con {{ formatNumber(fConsumption, 1) }} L/100 km.
     </p>
 
+    <RouteSheet v-if="bTouch" ref="oRoute" />
     <FinderDialog ref="oFinder" v-model:search="sSearch" label="Buscar un sitio" placeholder="Pueblo o ciudad" list-id="towns-list" :active-id="iActive >= 0 ? `towns-${iActive}` : undefined" @key="onFinderKey">
       <StationList
         id="towns" name="Sitios" :rows="aTownRows" :active="iActive" :caption="aTownRows.length ? 'Buscar alrededor de' : 'Ningún sitio con gasolinera se llama así.'" source="" :can-locate="!bLocationDenied" :locating="bLocating"
