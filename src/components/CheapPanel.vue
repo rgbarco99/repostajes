@@ -120,6 +120,12 @@ const stateOf = (oOffer: Offer): OpenState | null => {
 }
 /** The one that saves most among the ones that are open. */
 const oBest = computed(() => oResult.value.offers.find((oOffer) => stateOf(oOffer)?.open !== false) ?? oResult.value.offers[0] ?? null)
+/** Fuel is not the only thing a trip costs: if one that is much nearer saves nearly the same, it is worth knowing. */
+const oNearer = computed(() => {
+  const oFirst = oBest.value
+  if (!oFirst || oFirst.saving < 0.05 || oFirst.km < 3) return null
+  return oResult.value.offers.find((oOffer) => oOffer.km < oFirst.km / 2 && oOffer.saving >= 0.5 && oOffer.saving > oFirst.saving - 1.5 && stateOf(oOffer)?.open !== false) ?? null
+})
 const sBestState = computed(() => (oBest.value ? stateOf(oBest.value)?.text : ''))
 
 /* --- List ---------------------------------------------------------------------------------------- */
@@ -184,7 +190,7 @@ const refuelAt = (oOffer: Offer, oEvent: Event): void => oEmit('refuel', oOffer.
         </div>
         <p class="totem-price wide"><RollNumber :value="formatNumber(oBest.price, 3)" /><small>€/L</small></p>
         <p class="totem-why">
-          <template v-if="oBest.saving >= 0.05">Ahorras <b>{{ formatNumber(oBest.saving, 2) }} €</b> frente al precio medio de la zona, con la ida y la vuelta ya descontadas.</template>
+          <template v-if="oBest.saving >= 0.05">Ahorras <b>{{ formatNumber(oBest.saving, 2) }} €</b> frente al precio medio de la zona, con la ida y la vuelta ya descontadas.<template v-if="oNearer"> Mucho más cerca, a {{ formatDistance(oNearer.km) }}, tienes {{ oNearer.brand }} y ahorras {{ formatNumber(oNearer.saving, 2) }} €.</template></template>
           <template v-else>Por aquí hay poca diferencia de precio. Contando el viaje, esta es la que menos te cuesta.</template>
         </p>
         <div class="totem-actions">
