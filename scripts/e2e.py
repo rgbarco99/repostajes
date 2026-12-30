@@ -43,6 +43,8 @@ class FakeGitHub:
     def __init__(self):
         self.mFiles, self.aCommits = {}, []
         self.bCollide = False  # someone else saves right before the next write
+        self.bLate = False  # Pages has not published the access file
+        self.bLimited = False  # GitHub does not answer without a token
 
     def handle(self, oRoute):
         oRequest = oRoute.request
@@ -50,7 +52,11 @@ class FakeGitHub:
         answer = lambda iStatus, oBody=None, **mMore: oRoute.fulfill(status=iStatus, headers={**oHeaders, **mMore}, body='' if oBody is None else json.dumps(oBody))
         if oRequest.method == 'OPTIONS':
             return answer(204)
-        if oRequest.headers.get('authorization') != 'Bearer github_pat_prueba':
+        # Anyone can read the public repository
+        bPublic = oRequest.method == 'GET' and '/repostajes/contents/' in oRequest.url and 'authorization' not in oRequest.headers
+        if bPublic and self.bLimited:
+            return answer(403, {'message': 'API rate limit exceeded'})
+        if not bPublic and oRequest.headers.get('authorization') != 'Bearer github_pat_prueba':
             return answer(401, {'message': 'Bad credentials'})
         sPath = oRequest.url.split('/repos/rgbarco99/')[1].split('?')[0]
         if '/contents/' not in sPath:
@@ -59,6 +65,8 @@ class FakeGitHub:
         if oRequest.method == 'GET':
             if not oFile:
                 return answer(404, {'message': 'Not Found'})
+            if 'raw' in oRequest.headers.get('accept', ''):
+                return oRoute.fulfill(status=200, headers=oHeaders, body=oFile['text'])
             if oRequest.headers.get('if-none-match') == oFile['sha']:
                 return answer(304)
             return answer(200, {'content': base64.b64encode(oFile['text'].encode()).decode(), 'sha': oFile['sha']}, etag=oFile['sha'])
@@ -84,7 +92,7 @@ def device(oBrowser, oGitHub, **mOptions):
     oContext.route('https://api.github.com/**', oGitHub.handle)
 
     def auth(oRoute):
-        oFile = oGitHub.mFiles.get('repostajes/contents/public/config/auth.json')
+        oFile = None if oGitHub.bLate else oGitHub.mFiles.get('repostajes/contents/public/config/auth.json')
         oRoute.fulfill(status=200 if oFile else 404, body=oFile['text'] if oFile else '')
     oContext.route(re.compile(r'localhost.*/config/auth\.json'), auth)
     return oContext, oPage
@@ -285,6 +293,35 @@ with sync_playwright() as p:
     oAgain.get_by_label('Contraseña').fill(NEW_PASSWORD)
     oAgain.get_by_role('button', name='Entrar').click()
     expect(oAgain.locator('tbody tr')).to_have_count(12)
+
+    # 12. Pages without the access file: a new device goes in all the same, and nobody is asked to start again
+    oGitHub.bLate = True
+    oLate = device(oBrowser, oGitHub)[1]
+    oLate.goto(BASE)
+    oLate.get_by_label('Contraseña').fill(NEW_PASSWORD)
+    oLate.get_by_role('button', name='Entrar').click()
+    expect(oLate.locator('tbody tr')).to_have_count(12)
+    oGitHub.bLimited = True
+    oBlind = device(oBrowser, oGitHub)[1]
+    oBlind.goto(BASE)
+    expect(oBlind.get_by_role('button', name='Entrar')).to_be_visible()
+    expect(oBlind.get_by_text('Primera vez')).to_have_count(0)
+
+    # 13. Two devices asking for the first password at once: the second one cannot replace the key of the first
+    oFresh = FakeGitHub()
+    aFirst = [device(oBrowser, oFresh)[1] for _ in range(2)]
+    for oEach in aFirst:
+        oEach.goto(BASE)
+        oEach.get_by_label('Contraseña, 12').fill(PASSWORD)
+        oEach.get_by_label('Repítela').fill(PASSWORD)
+        oEach.get_by_label('Token').fill('github_pat_prueba')
+    aFirst[0].get_by_role('button', name='Empezar').click()
+    expect(aFirst[0].locator('.access-code')).to_be_visible()
+    sKept = oFresh.mFiles['repostajes/contents/public/config/auth.json']['sha']
+    aFirst[1].get_by_role('button', name='Empezar').click()
+    expect(aFirst[1].get_by_role('alert')).to_contain_text('Ya habías puesto una contraseña')
+    expect(aFirst[1].get_by_role('button', name='Entrar')).to_be_visible()
+    assert oFresh.mFiles['repostajes/contents/public/config/auth.json']['sha'] == sKept
 
     aErrors = oPage.aErrors + oDesk.aErrors + oLost.aErrors + oAgain.aErrors
     print('commits', oGitHub.aCommits)
